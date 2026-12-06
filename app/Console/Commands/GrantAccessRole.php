@@ -8,11 +8,11 @@ use Modules\Users\Models\User;
 
 class GrantAccessRole extends Command
 {
-    protected $signature = 'oauth-client:grant-role
-        {email : Email address synchronized from the OAuth server}
+    protected $signature = 'central-auth:grant-role
+        {email : Email address synchronized from Central Auth}
         {role=access-manager : API role to grant}';
 
-    protected $description = 'Grant an RBAC role to a locally synchronized OAuth user';
+    protected $description = 'Grant an RBAC role to a locally synchronized Central Auth user';
 
     public function handle(): int
     {

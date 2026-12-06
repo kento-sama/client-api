@@ -14,7 +14,7 @@ class CentralAuthContractTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('central_auth.base_url', 'https://oauth.example/api/v1');
+        config()->set('central_auth.base_url', 'https://central-auth.example/api/v1');
         config()->set('central_auth.client_id', 'client_test');
         config()->set('central_auth.client_secret', 'secret_test');
     }
@@ -42,15 +42,15 @@ class CentralAuthContractTest extends TestCase
             ->all();
 
         $this->assertSame([
-            'https://oauth.example/api/v1/clients/current',
-            'https://oauth.example/api/v1/auth/signup',
-            'https://oauth.example/api/v1/auth/login',
-            'https://oauth.example/api/v1/auth/token/refresh',
-            'https://oauth.example/api/v1/auth/two-factor/verify',
-            'https://oauth.example/api/v1/auth/logout',
-            'https://oauth.example/api/v1/auth/two-factor',
-            'https://oauth.example/api/v1/auth/two-factor/confirm',
-            'https://oauth.example/api/v1/auth/two-factor',
+            'https://central-auth.example/api/v1/clients/current',
+            'https://central-auth.example/api/v1/auth/signup',
+            'https://central-auth.example/api/v1/auth/login',
+            'https://central-auth.example/api/v1/auth/token/refresh',
+            'https://central-auth.example/api/v1/auth/two-factor/verify',
+            'https://central-auth.example/api/v1/auth/logout',
+            'https://central-auth.example/api/v1/auth/two-factor',
+            'https://central-auth.example/api/v1/auth/two-factor/confirm',
+            'https://central-auth.example/api/v1/auth/two-factor',
         ], $sentUrls);
 
         Http::assertSent(fn (Request $request) => $request->hasHeader('X-Client-Id', 'client_test')
@@ -75,10 +75,10 @@ class CentralAuthContractTest extends TestCase
             ->all();
 
         $this->assertSame([
-            'https://oauth.example/api/v1/users?per_page=25',
-            'https://oauth.example/api/v1/users/123',
-            'https://oauth.example/api/v1/users/123',
-            'https://oauth.example/api/v1/users/123',
+            'https://central-auth.example/api/v1/users?per_page=25',
+            'https://central-auth.example/api/v1/users/123',
+            'https://central-auth.example/api/v1/users/123',
+            'https://central-auth.example/api/v1/users/123',
         ], $sentUrls);
     }
 }

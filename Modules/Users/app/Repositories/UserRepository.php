@@ -8,47 +8,47 @@ use Modules\Users\Models\User;
 
 class UserRepository
 {
-    public function findByOauthId(string $oauthId): ?User
+    public function findByCentralAuthId(string $centralAuthId): ?User
     {
-        return User::query()->where('oauth_id', $oauthId)->first();
+        return User::query()->where('central_auth_id', $centralAuthId)->first();
     }
 
-    public function findByOauthIdOrFail(string $oauthId): User
+    public function findByCentralAuthIdOrFail(string $centralAuthId): User
     {
-        return User::query()->where('oauth_id', $oauthId)->firstOrFail();
+        return User::query()->where('central_auth_id', $centralAuthId)->firstOrFail();
     }
 
-    public function findByOauthIds(array $oauthIds): Collection
+    public function findByCentralAuthIds(array $centralAuthIds): Collection
     {
         return User::query()
-            ->whereIn('oauth_id', $oauthIds)
+            ->whereIn('central_auth_id', $centralAuthIds)
             ->with('roles:id,name,guard_name')
             ->get()
-            ->keyBy('oauth_id');
+            ->keyBy('central_auth_id');
     }
 
-    public function syncFromOAuth(array $oauthUser): User
+    public function syncFromCentralAuth(array $centralAuthUser): User
     {
-        return DB::transaction(function () use ($oauthUser) {
-            $oauthId = (string) $oauthUser['id'];
+        return DB::transaction(function () use ($centralAuthUser) {
+            $centralAuthId = (string) $centralAuthUser['id'];
             $user = User::query()->firstOrCreate(
-                ['oauth_id' => $oauthId],
+                ['central_auth_id' => $centralAuthId],
                 [
-                    'first_name' => $oauthUser['first_name'] ?? null,
-                    'middle_name' => $oauthUser['middle_name'] ?? null,
-                    'last_name' => $oauthUser['last_name'] ?? null,
-                    'email' => strtolower($oauthUser['email']),
-                    'status' => $oauthUser['status'] ?? 'active',
+                    'first_name' => $centralAuthUser['first_name'] ?? null,
+                    'middle_name' => $centralAuthUser['middle_name'] ?? null,
+                    'last_name' => $centralAuthUser['last_name'] ?? null,
+                    'email' => strtolower($centralAuthUser['email']),
+                    'status' => $centralAuthUser['status'] ?? 'active',
                 ],
             );
 
             $user->forceFill([
-                'first_name' => $oauthUser['first_name'] ?? $user->first_name,
-                'middle_name' => $oauthUser['middle_name'] ?? $user->middle_name,
-                'last_name' => $oauthUser['last_name'] ?? $user->last_name,
-                'email' => strtolower($oauthUser['email']),
-                'status' => $oauthUser['status'] ?? $user->status,
-                'email_verified_at' => $oauthUser['email_verified_at'] ?? $user->email_verified_at,
+                'first_name' => $centralAuthUser['first_name'] ?? $user->first_name,
+                'middle_name' => $centralAuthUser['middle_name'] ?? $user->middle_name,
+                'last_name' => $centralAuthUser['last_name'] ?? $user->last_name,
+                'email' => strtolower($centralAuthUser['email']),
+                'status' => $centralAuthUser['status'] ?? $user->status,
+                'email_verified_at' => $centralAuthUser['email_verified_at'] ?? $user->email_verified_at,
             ])->save();
 
             if (! $user->roles()->exists()) {

@@ -10,9 +10,9 @@ class UserRoleService
 {
     public function __construct(private readonly UserRepository $users) {}
 
-    public function update(int $oauthId, array $roles, Authenticatable $currentUser): User
+    public function update(int $centralAuthId, array $roles, Authenticatable $currentUser): User
     {
-        $user = $this->users->findByOauthIdOrFail((string) $oauthId);
+        $user = $this->users->findByCentralAuthIdOrFail((string) $centralAuthId);
         $roles = array_values(array_unique($roles));
 
         abort_if(

@@ -24,7 +24,7 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
-        'oauth_id',
+        'central_auth_id',
         'first_name',
         'middle_name',
         'last_name',
@@ -48,7 +48,7 @@ class User extends Authenticatable
     {
         return LogOptions::defaults()
             ->logOnly([
-                'oauth_id',
+                'central_auth_id',
                 'first_name',
                 'middle_name',
                 'last_name',

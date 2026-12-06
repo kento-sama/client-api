@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthenticateCentralAuth
 {
     public function __construct(
-        private readonly CentralAuthGateway $oauth,
+        private readonly CentralAuthGateway $centralAuth,
         private readonly UserRepository $users,
     ) {}
 
@@ -26,7 +26,7 @@ class AuthenticateCentralAuth
             ], 401);
         }
 
-        $identity = $this->oauth->user($token);
+        $identity = $this->centralAuth->user($token);
 
         if (! $identity) {
             return response()->json([
@@ -35,19 +35,19 @@ class AuthenticateCentralAuth
             ], 401);
         }
 
-        $oauthUser = $identity['user'] ?? null;
-        if (! is_array($oauthUser) || ! isset($oauthUser['id'], $oauthUser['email'])) {
+        $centralAuthUser = $identity['user'] ?? null;
+        if (! is_array($centralAuthUser) || ! isset($centralAuthUser['id'], $centralAuthUser['email'])) {
             return response()->json([
                 'message' => 'The authentication service returned an invalid identity.',
                 'error' => 'invalid_identity',
             ], 502);
         }
 
-        $user = $this->users->syncFromOAuth($oauthUser);
+        $user = $this->users->syncFromCentralAuth($centralAuthUser);
 
         $request->setUserResolver(fn () => $user);
-        $request->attributes->set('oauth_user', $oauthUser);
-        $request->attributes->set('oauth_access_token', $token);
+        $request->attributes->set('central_auth_user', $centralAuthUser);
+        $request->attributes->set('central_auth_access_token', $token);
 
         return $next($request);
     }

@@ -65,7 +65,7 @@ class CentralAuthGateway
         abort_unless(
             $clientId && $clientSecret,
             503,
-            'The OAuth client is not configured.',
+            'The Central Auth client is not configured.',
         );
 
         $request = Http::baseUrl((string) config('central_auth.base_url'))
@@ -91,8 +91,8 @@ class CentralAuthGateway
         if (! is_array($body)) {
             $body = [
                 'message' => $response->successful()
-                    ? 'The OAuth server returned an invalid response.'
-                    : 'The OAuth server could not complete the request.',
+                    ? 'The Central Auth server returned an invalid response.'
+                    : 'The Central Auth server could not complete the request.',
             ];
         }
 
@@ -105,7 +105,7 @@ class CentralAuthGateway
 
         return response()->json([
             'message' => 'The authentication service is temporarily unavailable.',
-            'error' => 'oauth_unavailable',
+            'error' => 'central_auth_unavailable',
         ], 502);
     }
 }

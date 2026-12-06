@@ -11,19 +11,19 @@ class UserRoleController extends Controller
 {
     public function __construct(private readonly UserRoleService $userRoles) {}
 
-    public function update(Request $request, int $oauthId): JsonResponse
+    public function update(Request $request, int $centralAuthId): JsonResponse
     {
         $data = $request->validate([
             'roles' => ['required', 'array'],
             'roles.*' => ['string', 'distinct', 'exists:roles,name'],
         ]);
 
-        $user = $this->userRoles->update($oauthId, $data['roles'], $request->user());
+        $user = $this->userRoles->update($centralAuthId, $data['roles'], $request->user());
 
         return response()->json([
             'user' => [
                 'id' => $user->id,
-                'oauth_id' => $user->oauth_id,
+                'central_auth_id' => $user->central_auth_id,
                 'roles' => $user->getRoleNames()->values(),
                 'permissions' => $user->getAllPermissions()->pluck('name')->values(),
             ],

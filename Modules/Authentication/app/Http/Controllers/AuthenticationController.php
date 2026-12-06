@@ -64,7 +64,7 @@ class AuthenticationController extends Controller
         $user = $request->user();
 
         return response()->json([
-            'user' => $request->attributes->get('oauth_user'),
+            'user' => $request->attributes->get('central_auth_user'),
             'authorization' => [
                 'roles' => $user->getRoleNames()->values(),
                 'permissions' => $user->getAllPermissions()->pluck('name')->values(),
@@ -75,7 +75,7 @@ class AuthenticationController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        return $this->authentication->logout($request->attributes->get('oauth_access_token'));
+        return $this->authentication->logout($request->attributes->get('central_auth_access_token'));
     }
 
     public function enableTwoFactor(Request $request): JsonResponse
@@ -85,7 +85,7 @@ class AuthenticationController extends Controller
             'method' => ['required', 'in:email,authenticator'],
         ]);
 
-        return $this->authentication->enableTwoFactor($data, $request->attributes->get('oauth_access_token'));
+        return $this->authentication->enableTwoFactor($data, $request->attributes->get('central_auth_access_token'));
     }
 
     public function confirmAuthenticator(Request $request): JsonResponse
@@ -94,7 +94,7 @@ class AuthenticationController extends Controller
             'code' => ['required', 'string', 'size:6'],
         ]);
 
-        return $this->authentication->confirmAuthenticator($data, $request->attributes->get('oauth_access_token'));
+        return $this->authentication->confirmAuthenticator($data, $request->attributes->get('central_auth_access_token'));
     }
 
     public function disableTwoFactor(Request $request): JsonResponse
@@ -103,6 +103,6 @@ class AuthenticationController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        return $this->authentication->disableTwoFactor($data, $request->attributes->get('oauth_access_token'));
+        return $this->authentication->disableTwoFactor($data, $request->attributes->get('central_auth_access_token'));
     }
 }

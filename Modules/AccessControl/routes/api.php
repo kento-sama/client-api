@@ -5,7 +5,7 @@ use Modules\AccessControl\Http\Controllers\PermissionController;
 use Modules\AccessControl\Http\Controllers\RoleController;
 use Modules\AccessControl\Http\Controllers\UserRoleController;
 
-Route::middleware(['oauth.auth', 'throttle:oauth-api'])
+Route::middleware(['central_auth.auth', 'throttle:central_auth-api'])
     ->prefix('v1/access-control')
     ->group(function () {
         Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.view,api');
@@ -34,7 +34,7 @@ Route::middleware(['oauth.auth', 'throttle:oauth-api'])
             ->whereNumber('id')
             ->middleware('permission:permissions.manage,api');
 
-        Route::put('/users/{oauthId}/roles', [UserRoleController::class, 'update'])
-            ->whereNumber('oauthId')
+        Route::put('/users/{centralAuthId}/roles', [UserRoleController::class, 'update'])
+            ->whereNumber('centralAuthId')
             ->middleware('permission:roles.assign,api');
     });

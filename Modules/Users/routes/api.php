@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Users\Http\Controllers\UsersController;
 
-Route::middleware(['oauth.auth', 'throttle:oauth-api'])
+Route::middleware(['central_auth.auth', 'throttle:central_auth-api'])
     ->prefix('v1/users')
     ->group(function () {
         Route::get('/', [UsersController::class, 'index'])->middleware('permission:users.view,api');
