@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
-class OAuthGateway
+class CentralAuthGateway
 {
     public function get(
         string $path,
@@ -52,15 +52,15 @@ class OAuthGateway
 
     public function user(string $accessToken): ?array
     {
-        $response = $this->request($accessToken)->get('/oauth/me');
+        $response = $this->request($accessToken)->get('/auth/me');
 
         return $response->successful() ? $response->json() : null;
     }
 
     private function request(?string $accessToken = null): PendingRequest
     {
-        $clientId = config('oauth.client_id');
-        $clientSecret = config('oauth.client_secret');
+        $clientId = config('central_auth.client_id');
+        $clientSecret = config('central_auth.client_secret');
 
         abort_unless(
             $clientId && $clientSecret,
@@ -68,12 +68,12 @@ class OAuthGateway
             'The OAuth client is not configured.',
         );
 
-        $request = Http::baseUrl((string) config('oauth.base_url'))
+        $request = Http::baseUrl((string) config('central_auth.base_url'))
             ->acceptJson()
             ->asJson()
-            ->connectTimeout((int) config('oauth.connect_timeout'))
-            ->timeout((int) config('oauth.timeout'))
-            ->withOptions(['verify' => (bool) config('oauth.verify_tls')])
+            ->connectTimeout((int) config('central_auth.connect_timeout'))
+            ->timeout((int) config('central_auth.timeout'))
+            ->withOptions(['verify' => (bool) config('central_auth.verify_tls')])
             ->withHeaders([
                 'X-Client-Id' => $clientId,
                 'X-Client-Secret' => $clientSecret,

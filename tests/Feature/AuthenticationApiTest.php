@@ -12,15 +12,15 @@ class AuthenticationApiTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('oauth.base_url', 'https://oauth.example/api/v1');
-        config()->set('oauth.client_id', 'client_test');
-        config()->set('oauth.client_secret', 'secret_test');
+        config()->set('central_auth.base_url', 'https://oauth.example/api/v1');
+        config()->set('central_auth.client_id', 'client_test');
+        config()->set('central_auth.client_secret', 'secret_test');
     }
 
     public function test_login_is_forwarded_with_confidential_client_credentials(): void
     {
         Http::fake([
-            'https://oauth.example/api/v1/oauth/login' => Http::response([
+            'https://oauth.example/api/v1/auth/login' => Http::response([
                 'access_token' => 'at_test',
                 'refresh_token' => 'rt_test',
                 'user' => ['id' => 1],
@@ -57,7 +57,7 @@ class AuthenticationApiTest extends TestCase
     public function test_two_factor_challenge_status_is_preserved(): void
     {
         Http::fake([
-            'https://oauth.example/api/v1/oauth/login' => Http::response([
+            'https://oauth.example/api/v1/auth/login' => Http::response([
                 'message' => 'A two-factor challenge is required.',
                 'two_factor' => [
                     'challenge_token' => '2fa_test',

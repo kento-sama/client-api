@@ -37,7 +37,7 @@ class RoleController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100', "unique:roles,name,{$role->id}"],
+            'name' => ['sometimes', 'string', 'max:100', "unique:roles,name,{$id}"],
             'permissions' => ['sometimes', 'array'],
             'permissions.*' => ['string', 'distinct', 'exists:permissions,name'],
         ]);

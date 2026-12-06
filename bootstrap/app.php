@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\AuthenticateOAuth;
+use App\Http\Middleware\AuthenticateCentralAuth;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
         $middleware->alias([
-            'oauth.auth' => AuthenticateOAuth::class,
+            'oauth.auth' => AuthenticateCentralAuth::class,
             'permission' => PermissionMiddleware::class,
         ]);
     })

@@ -2,20 +2,20 @@
 
 namespace Modules\Users\Services;
 
-use App\Services\OAuthGateway;
+use App\Services\CentralAuthGateway;
 use Illuminate\Http\JsonResponse;
 use Modules\Users\Repositories\UserRepository;
 
 class UsersService
 {
     public function __construct(
-        private readonly OAuthGateway $oauth,
+        private readonly CentralAuthGateway $oauth,
         private readonly UserRepository $users,
     ) {}
 
     public function index(array $query): JsonResponse
     {
-        $response = $this->oauth->get('/oauth/users', $query);
+        $response = $this->oauth->get('/users', $query);
         $data = $response->getData(true);
 
         if ($response->isSuccessful() && isset($data['users']['data']) && is_array($data['users']['data'])) {
@@ -38,7 +38,7 @@ class UsersService
 
     public function show(int $id): JsonResponse
     {
-        $response = $this->oauth->get("/oauth/users/{$id}");
+        $response = $this->oauth->get("/users/{$id}");
         $data = $response->getData(true);
 
         if ($response->isSuccessful()) {
@@ -51,11 +51,11 @@ class UsersService
 
     public function update(int $id, array $data): JsonResponse
     {
-        return $this->oauth->patch("/oauth/users/{$id}", $data);
+        return $this->oauth->patch("/users/{$id}", $data);
     }
 
     public function delete(int $id): JsonResponse
     {
-        return $this->oauth->delete("/oauth/users/{$id}");
+        return $this->oauth->delete("/users/{$id}");
     }
 }

@@ -69,7 +69,7 @@ class AuthenticationController extends Controller
                 'roles' => $user->getRoleNames()->values(),
                 'permissions' => $user->getAllPermissions()->pluck('name')->values(),
             ],
-            'project_client_id' => config('oauth.client_id'),
+            'project_client_id' => config('central_auth.client_id'),
         ]);
     }
 

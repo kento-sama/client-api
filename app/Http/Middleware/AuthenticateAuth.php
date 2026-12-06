@@ -2,16 +2,16 @@
 
 namespace App\Http\Middleware;
 
-use App\Services\OAuthGateway;
+use App\Services\CentralAuthGateway;
 use Closure;
 use Illuminate\Http\Request;
 use Modules\Users\Repositories\UserRepository;
 use Symfony\Component\HttpFoundation\Response;
 
-class AuthenticateOAuth
+class AuthenticateCentralAuth
 {
     public function __construct(
-        private readonly OAuthGateway $oauth,
+        private readonly CentralAuthGateway $oauth,
         private readonly UserRepository $users,
     ) {}
 
