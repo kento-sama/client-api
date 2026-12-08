@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -79,5 +80,65 @@ class AuthenticationApiTest extends TestCase
         $this->getJson('/api/v1/auth/me')
             ->assertUnauthorized()
             ->assertJsonPath('error', 'missing_token');
+    }
+
+    public function test_invalid_upstream_token_is_not_reported_as_an_outage(): void
+    {
+        Http::fake([
+            'https://central-auth.example/api/v1/auth/me' => Http::response([
+                'message' => 'Invalid token.',
+            ], 401),
+        ]);
+
+        $this->withToken('invalid-token')
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized()
+            ->assertJsonPath('error', 'invalid_token');
+    }
+
+    public function test_upstream_server_error_is_reported_as_unavailable(): void
+    {
+        Http::fake([
+            'https://central-auth.example/api/v1/auth/me' => Http::response([
+                'message' => 'Database unavailable.',
+            ], 503),
+        ]);
+
+        $this->withToken('access-token')
+            ->getJson('/api/v1/auth/me')
+            ->assertStatus(502)
+            ->assertJsonPath('error', 'central_auth_unavailable');
+    }
+
+    public function test_upstream_connection_failure_is_reported_as_unavailable(): void
+    {
+        Http::fake(function () {
+            throw new ConnectionException('Connection timed out.');
+        });
+
+        $this->withToken('access-token')
+            ->getJson('/api/v1/auth/me')
+            ->assertStatus(502)
+            ->assertJsonPath('error', 'central_auth_unavailable');
+    }
+
+    public function test_request_id_is_preserved_and_forwarded(): void
+    {
+        Http::fake([
+            'https://central-auth.example/api/v1/auth/login' => Http::response(['ok' => true]),
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => 'ada@example.com',
+            'password' => 'LongSecurePass123',
+        ], ['X-Request-ID' => 'mobile-req-123']);
+
+        $response
+            ->assertOk()
+            ->assertHeader('X-Request-ID', 'mobile-req-123')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        Http::assertSent(fn (Request $request) => $request->hasHeader('X-Request-ID', 'mobile-req-123'));
     }
 }

@@ -1,11 +1,12 @@
 <?php
 
+use App\Exceptions\CentralAuthUnavailableException;
 use App\Http\Middleware\AuthenticateCentralAuth;
+use App\Http\Middleware\RequestId;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Client\ConnectionException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -15,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(RequestId::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->alias([
             'central_auth.auth' => AuthenticateCentralAuth::class,
@@ -22,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->render(function (ConnectionException $exception) {
+        $exceptions->render(function (CentralAuthUnavailableException $exception) {
             report($exception);
 
             return response()->json([

@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\CentralAuthUnavailableException;
+use Closure;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Http;
-use Throwable;
 
 class CentralAuthGateway
 {
@@ -16,7 +18,7 @@ class CentralAuthGateway
         ?string $accessToken = null,
     ): JsonResponse {
         return $this->respond(
-            $this->request($accessToken)->get($path, $query),
+            $this->send(fn () => $this->request($accessToken)->get($path, $query)),
         );
     }
 
@@ -26,7 +28,7 @@ class CentralAuthGateway
         ?string $accessToken = null,
     ): JsonResponse {
         return $this->respond(
-            $this->request($accessToken)->post($path, $data),
+            $this->send(fn () => $this->request($accessToken)->post($path, $data)),
         );
     }
 
@@ -36,7 +38,7 @@ class CentralAuthGateway
         ?string $accessToken = null,
     ): JsonResponse {
         return $this->respond(
-            $this->request($accessToken)->patch($path, $data),
+            $this->send(fn () => $this->request($accessToken)->patch($path, $data)),
         );
     }
 
@@ -46,15 +48,13 @@ class CentralAuthGateway
         ?string $accessToken = null,
     ): JsonResponse {
         return $this->respond(
-            $this->request($accessToken)->delete($path, $data),
+            $this->send(fn () => $this->request($accessToken)->delete($path, $data)),
         );
     }
 
-    public function user(string $accessToken): ?array
+    public function user(string $accessToken): Response
     {
-        $response = $this->request($accessToken)->get('/auth/me');
-
-        return $response->successful() ? $response->json() : null;
+        return $this->send(fn () => $this->request($accessToken)->get('/auth/me'));
     }
 
     private function request(?string $accessToken = null): PendingRequest
@@ -68,16 +68,23 @@ class CentralAuthGateway
             'The Central Auth client is not configured.',
         );
 
+        $headers = [
+            'X-Client-Id' => $clientId,
+            'X-Client-Secret' => $clientSecret,
+        ];
+        $requestId = trim((string) request()->header('X-Request-ID', ''));
+
+        if ($requestId !== '') {
+            $headers['X-Request-ID'] = $requestId;
+        }
+
         $request = Http::baseUrl((string) config('central_auth.base_url'))
             ->acceptJson()
             ->asJson()
             ->connectTimeout((int) config('central_auth.connect_timeout'))
             ->timeout((int) config('central_auth.timeout'))
             ->withOptions(['verify' => (bool) config('central_auth.verify_tls')])
-            ->withHeaders([
-                'X-Client-Id' => $clientId,
-                'X-Client-Secret' => $clientSecret,
-            ]);
+            ->withHeaders($headers);
 
         return $accessToken
             ? $request->withToken($accessToken)
@@ -88,7 +95,7 @@ class CentralAuthGateway
     {
         $body = $response->json();
 
-        if (! is_array($body)) {
+        if (! \is_array($body)) {
             $body = [
                 'message' => $response->successful()
                     ? 'The Central Auth server returned an invalid response.'
@@ -99,13 +106,15 @@ class CentralAuthGateway
         return response()->json($body, $response->status());
     }
 
-    public function unavailable(Throwable $exception): JsonResponse
+    /**
+     * @param  Closure(): Response  $callback
+     */
+    private function send(Closure $callback): Response
     {
-        report($exception);
-
-        return response()->json([
-            'message' => 'The authentication service is temporarily unavailable.',
-            'error' => 'central_auth_unavailable',
-        ], 502);
+        try {
+            return $callback();
+        } catch (ConnectionException $exception) {
+            throw new CentralAuthUnavailableException($exception);
+        }
     }
 }

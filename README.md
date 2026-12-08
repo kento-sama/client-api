@@ -48,7 +48,135 @@ token, calls central-auth `/api/v1/auth/me`, synchronizes the central identity
 into the local BFF user table, and makes the local user available through
 Laravel's request user resolver.
 
+### Creating the middleware
+
+From the BFF project root, create the middleware class:
+
+```powershell
+php artisan make:middleware AuthenticateCentralAuth
+```
+
+The implementation should depend on `CentralAuthGateway` and the local
+`UserRepository`, because it must validate the upstream token and synchronize
+the returned central identity into the application database.
+
+```php
+namespace App\Http\Middleware;
+
+use App\Services\CentralAuthGateway;
+use Closure;
+use Illuminate\Http\Request;
+use Modules\Users\Repositories\UserRepository;
+use Symfony\Component\HttpFoundation\Response;
+
+class AuthenticateCentralAuth
+{
+    public function __construct(
+        private readonly CentralAuthGateway $centralAuth,
+        private readonly UserRepository $users,
+    ) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $token = $request->bearerToken();
+
+        if (! $token) {
+            return response()->json([
+                'message' => 'Unauthenticated.',
+                'error' => 'missing_token',
+            ], 401);
+        }
+
+        $identity = $this->centralAuth->user($token);
+        $centralAuthUser = $identity['user'] ?? null;
+
+        if (! $identity) {
+            return response()->json([
+                'message' => 'The access token is invalid or expired.',
+                'error' => 'invalid_token',
+            ], 401);
+        }
+
+        if (! is_array($centralAuthUser)
+            || ! isset($centralAuthUser['id'], $centralAuthUser['email'])) {
+            return response()->json([
+                'message' => 'The authentication service returned an invalid identity.',
+                'error' => 'invalid_identity',
+            ], 502);
+        }
+
+        $user = $this->users->syncFromCentralAuth($centralAuthUser);
+
+        $request->setUserResolver(fn () => $user);
+        $request->attributes->set('central_auth_user', $centralAuthUser);
+        $request->attributes->set('central_auth_access_token', $token);
+
+        return $next($request);
+    }
+}
+```
+
+The middleware calls `/api/v1/auth/me` through `CentralAuthGateway`. The gateway
+adds both confidential client credentials and the user's bearer token to the
+upstream request. Central Auth remains the source of token validity and identity
+data; the BFF local user record remains the source of local roles and
+permissions.
+
+Use a repository method to synchronize the identity:
+
+```php
+$user = User::query()->firstOrCreate(
+    ['central_auth_id' => (string) $centralAuthUser['id']],
+    [
+        'email' => strtolower($centralAuthUser['email']),
+        'first_name' => $centralAuthUser['first_name'] ?? null,
+        'middle_name' => $centralAuthUser['middle_name'] ?? null,
+        'last_name' => $centralAuthUser['last_name'] ?? null,
+        'status' => $centralAuthUser['status'] ?? 'active',
+    ],
+);
+
+$user->forceFill([
+    'email' => strtolower($centralAuthUser['email']),
+    'first_name' => $centralAuthUser['first_name'] ?? $user->first_name,
+    'middle_name' => $centralAuthUser['middle_name'] ?? $user->middle_name,
+    'last_name' => $centralAuthUser['last_name'] ?? $user->last_name,
+    'status' => $centralAuthUser['status'] ?? $user->status,
+])->save();
+
+if (! $user->roles()->exists()) {
+    $user->assignRole('member');
+}
+```
+
+The actual implementation is in
+`Modules/Users/app/Repositories/UserRepository.php`. It also updates the local
+identity fields on every authenticated request and transactionally assigns the
+first `member` role.
+
+### Registering the middleware
+
 The middleware is registered as `central_auth.auth` in `bootstrap/app.php`.
+Add or confirm this alias:
+
+```php
+use App\Http\Middleware\AuthenticateCentralAuth;
+
+->withMiddleware(function (Middleware $middleware): void {
+    $middleware->append(SecurityHeaders::class);
+    $middleware->alias([
+        'central_auth.auth' => AuthenticateCentralAuth::class,
+        'permission' => PermissionMiddleware::class,
+    ]);
+})
+```
+
+Clear cached configuration after middleware or environment changes:
+
+```powershell
+php artisan optimize:clear
+php artisan route:clear
+```
 
 Protect every route in a module with:
 
@@ -258,6 +386,8 @@ CENTRAL_AUTH_CLIENT_SECRET=secret_...
 CENTRAL_AUTH_CONNECT_TIMEOUT=5
 CENTRAL_AUTH_TIMEOUT=15
 CENTRAL_AUTH_VERIFY_TLS=true
+CENTRAL_AUTH_AUTH_RATE_LIMIT=10
+CENTRAL_AUTH_API_RATE_LIMIT=120
 
 CORS_ALLOWED_ORIGINS=http://localhost:3000,http://10.0.2.2:8080
 ```
@@ -604,6 +734,28 @@ X-Client-Secret: secret_...
 Central-auth responses, including status codes and JSON bodies, are forwarded
 by the BFF. HTTP 502 is returned when central-auth is unreachable.
 
+The BFF accepts or generates an `X-Request-ID` on every request and forwards it
+to central-auth. Use the returned header in correlated identity-service and BFF
+logs. Incoming values are limited to safe printable identifier characters and
+128 characters; malformed values are replaced. Sensitive API responses also use
+`Cache-Control: no-store`.
+
+## Operational controls
+
+- Public authentication endpoints are limited by
+  `CENTRAL_AUTH_AUTH_RATE_LIMIT` requests per minute per source IP.
+- Authenticated endpoints are limited by `CENTRAL_AUTH_API_RATE_LIMIT` requests
+  per minute per central identity, falling back to source IP when needed.
+- Upstream connection failures and server errors return
+  `central_auth_unavailable` with HTTP 502. Invalid or expired end-user tokens
+  remain HTTP 401 with `invalid_token`; outages must not trigger credential loss.
+- The security-header middleware sends `nosniff`, frame denial, strict
+  referrer policy, restrictive browser permissions, and HSTS on HTTPS requests.
+- The `member`, `user-manager`, and `access-manager` roles are reserved and
+  cannot be renamed or deleted through the API.
+- Production workflows must use Redis/Valkey-backed cache and rate-limit
+  storage for shared limits across multiple application instances.
+
 ## Flutter/mobile setup
 
 Configure the mobile application to call this BFF:
@@ -674,17 +826,26 @@ php artisan test
 php artisan test --filter=AuthenticationApiTest
 php artisan test --filter=CentralAuthContractTest
 vendor\bin\pint --test
+composer check
 php artisan route:list --path=api/v1
 ```
 
 The contract tests verify that BFF requests use the central-auth route paths
-and confidential client headers.
+and confidential client headers. They also verify token-outage classification,
+upstream connection handling, and request-ID propagation. `composer check` is
+the same local formatting and test gate used before releases.
+
+The repository includes `.github/workflows/ci.yml`, which validates Composer
+metadata, checks formatting, runs the Laravel test suite, and audits locked
+production dependencies on pushes and pull requests.
 
 ## Production setup
 
 1. Use HTTPS for `central-auth`, `client-api`, and all user-facing applications.
 2. Set `APP_ENV=production`, `APP_DEBUG=false`, and a persistent `APP_KEY`.
-3. Set `CENTRAL_AUTH_VERIFY_TLS=true`.
+3. Set `CENTRAL_AUTH_VERIFY_TLS=true`. Production startup is intentionally
+   blocked when Central Auth uses HTTP, TLS verification is disabled, wildcard
+   CORS is configured, debug mode is enabled, or client credentials are missing.
 4. Store `CENTRAL_AUTH_CLIENT_SECRET` in a deployment secret manager.
 5. Restrict `CORS_ALLOWED_ORIGINS` to exact browser origins.
 6. Use MySQL/PostgreSQL and shared Redis/Valkey cache and rate-limit storage.
@@ -692,8 +853,10 @@ and confidential client headers.
    `php artisan migrate --force`.
 8. Run `php artisan optimize` after deployment configuration changes.
 9. Restart queue workers and recreate cached configuration after secret changes.
-10. Monitor 401, 403, 422, 502, and upstream timeout metrics.
-11. Rotate the central-auth client secret when required:
+10. Monitor 401, 403, 422, 502, upstream timeout, and request-ID correlation
+    metrics.
+11. Keep dependency advisories and CI checks blocking deployment.
+12. Rotate the central-auth client secret when required:
     POST `/api/v1/admin/clients/{database_id}/rotate-secret`.
 
 After a secret rotation, update the BFF secret, clear configuration cache,

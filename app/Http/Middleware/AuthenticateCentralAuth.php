@@ -26,17 +26,27 @@ class AuthenticateCentralAuth
             ], 401);
         }
 
-        $identity = $this->centralAuth->user($token);
+        $response = $this->centralAuth->user($token);
 
-        if (! $identity) {
+        if (\in_array($response->status(), [401, 403], true)) {
             return response()->json([
                 'message' => 'The access token is invalid or expired.',
                 'error' => 'invalid_token',
             ], 401);
         }
 
+        if (! $response->successful()) {
+            return response()->json([
+                'message' => 'The authentication service returned an unsuccessful response.',
+                'error' => 'central_auth_unavailable',
+            ], 502);
+        }
+
+        $identity = $response->json();
         $centralAuthUser = $identity['user'] ?? null;
-        if (! is_array($centralAuthUser) || ! isset($centralAuthUser['id'], $centralAuthUser['email'])) {
+        if (! \is_array($identity)
+            || ! \is_array($centralAuthUser)
+            || ! isset($centralAuthUser['id'], $centralAuthUser['email'])) {
             return response()->json([
                 'message' => 'The authentication service returned an invalid identity.',
                 'error' => 'invalid_identity',

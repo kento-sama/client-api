@@ -7,6 +7,8 @@ use Modules\AccessControl\Repositories\RoleRepository;
 
 class RoleService
 {
+    private const RESERVED_ROLES = ['member', 'user-manager', 'access-manager'];
+
     public function __construct(private readonly RoleRepository $roles) {}
 
     public function all(): iterable
@@ -28,7 +30,7 @@ class RoleService
     {
         $role = $this->roles->findOrFail($id);
         abort_if(
-            in_array($role->name, ['member', 'access-manager'], true)
+            in_array($role->name, self::RESERVED_ROLES, true)
                 && isset($data['name']),
             422,
             'Reserved roles cannot be renamed.',
@@ -40,7 +42,7 @@ class RoleService
     public function delete(int $id): void
     {
         $role = $this->roles->findOrFail($id);
-        abort_if(in_array($role->name, ['member', 'access-manager'], true), 422, 'Reserved roles cannot be deleted.');
+        abort_if(in_array($role->name, self::RESERVED_ROLES, true), 422, 'Reserved roles cannot be deleted.');
         abort_if($role->users()->exists(), 422, 'The role is assigned to users and cannot be deleted.');
 
         $this->roles->delete($role);
