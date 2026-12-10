@@ -35,7 +35,7 @@ class PermissionController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:125', "unique:permissions,name,{$permission->id}"],
+            'name' => ['required', 'string', 'max:125', "unique:permissions,name,{$id}"],
         ]);
 
         return response()->json(['permission' => $this->permissions->update($id, $data)]);
