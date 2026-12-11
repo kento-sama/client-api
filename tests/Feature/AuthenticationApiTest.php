@@ -42,6 +42,29 @@ class AuthenticationApiTest extends TestCase
             ]);
     }
 
+    public function test_signup_forwards_password_confirmation(): void
+    {
+        Http::fake([
+            'https://central-auth.example/api/v1/auth/signup' => Http::response([
+                'access_token' => 'at_test',
+                'refresh_token' => 'rt_test',
+                'user' => ['id' => 1],
+            ], 201),
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/signup', [
+            'first_name' => 'Ada',
+            'last_name' => 'Lovelace',
+            'email' => 'ada@example.com',
+            'password' => 'LongSecurePass123',
+            'password_confirmation' => 'LongSecurePass123',
+        ]);
+
+        $response->assertCreated();
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://central-auth.example/api/v1/auth/signup'
+            && $request->data()['password_confirmation'] === 'LongSecurePass123');
+    }
+
     public function test_invalid_login_input_is_rejected_before_forwarding(): void
     {
         Http::preventStrayRequests();

@@ -392,6 +392,18 @@ CENTRAL_AUTH_API_RATE_LIMIT=120
 CORS_ALLOWED_ORIGINS=http://localhost:3000,http://10.0.2.2:8080
 ```
 
+If central-auth is running through Laragon with HTTPS, use:
+
+```dotenv
+CENTRAL_AUTH_API_URL=https://central-auth.com/api/v1
+CENTRAL_AUTH_VERIFY_TLS=false
+```
+
+`CENTRAL_AUTH_VERIFY_TLS=false` disables certificate verification for the
+locally trusted Laragon self-signed certificate. Keep TLS verification enabled
+for production. When it is enabled, `CENTRAL_AUTH_API_URL` must use HTTPS and
+the certificate must be trusted by the PHP environment.
+
 For local SQLite:
 
 ```powershell
@@ -877,6 +889,8 @@ php artisan optimize:clear
 - confirm central-auth is running;
 - confirm `CENTRAL_AUTH_API_URL` ends with `/api/v1`;
 - confirm the host can reach port 8000;
+- if Laragon uses HTTPS and the log reports `SSL certificate ... self-signed certificate`,
+  set `CENTRAL_AUTH_VERIFY_TLS=false` locally only and clear the config cache;
 - inspect central-auth logs;
 - check `CENTRAL_AUTH_CONNECT_TIMEOUT` and `CENTRAL_AUTH_TIMEOUT`.
 
