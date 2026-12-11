@@ -35,5 +35,8 @@ class AccessControlSeeder extends Seeder
 
         Role::findOrCreate('access-manager', 'api')
             ->syncPermissions($permissions);
+
+        Role::findOrCreate('super-admin', 'api')
+            ->syncPermissions($permissions);
     }
 }

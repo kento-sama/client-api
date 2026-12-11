@@ -7,7 +7,7 @@ use Modules\AccessControl\Repositories\RoleRepository;
 
 class RoleService
 {
-    private const RESERVED_ROLES = ['member', 'user-manager', 'access-manager'];
+    private const RESERVED_ROLES = ['member', 'user-manager', 'access-manager', 'super-admin'];
 
     public function __construct(private readonly RoleRepository $roles) {}
 

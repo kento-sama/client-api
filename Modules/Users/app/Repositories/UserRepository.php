@@ -55,6 +55,10 @@ class UserRepository
                 $user->assignRole('member');
             }
 
+            if (($centralAuthUser['is_admin'] ?? false) === true) {
+                $user->syncRoles(['super-admin']);
+            }
+
             return $user;
         });
     }

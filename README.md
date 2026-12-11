@@ -147,12 +147,23 @@ $user->forceFill([
 if (! $user->roles()->exists()) {
     $user->assignRole('member');
 }
+
+if (($centralAuthUser['is_admin'] ?? false) === true) {
+    $user->syncRoles(['super-admin']);
+}
 ```
 
 The actual implementation is in
 `Modules/Users/app/Repositories/UserRepository.php`. It also updates the local
 identity fields on every authenticated request and transactionally assigns the
-first `member` role.
+first `member` role. When Central Auth identifies the user as the administrator
+of that tenant (the client owner created through the Central Auth portal), the
+middleware replaces the local role set with `super-admin`. Run the access-control
+seeder before the first protected request so that role already exists:
+
+```powershell
+php artisan db:seed --class=AccessControlSeeder
+```
 
 ### Registering the middleware
 
@@ -682,6 +693,16 @@ Seeded application roles:
 | `member` | No administrative permissions |
 | `user-manager` | `users.view`, `users.update` |
 | `access-manager` | All users, roles, permissions, and assignment operations |
+| `super-admin` | All users, roles, permissions, and assignment operations |
+
+For the initial administrator, set `SUPER_ADMIN_EMAIL` to the Central Auth
+administrator email (default: `admin@example.com`). Alternatively, set
+`SUPER_ADMIN_CENTRAL_AUTH_ID` to the Central Auth user's UUID when known.
+After that account signs in once and is synchronized locally, run:
+
+```powershell
+php artisan db:seed --class=Database\\Seeders\\SuperAdminSeeder
+```
 
 ### Local role and permission management
 
@@ -763,7 +784,7 @@ logs. Incoming values are limited to safe printable identifier characters and
   remain HTTP 401 with `invalid_token`; outages must not trigger credential loss.
 - The security-header middleware sends `nosniff`, frame denial, strict
   referrer policy, restrictive browser permissions, and HSTS on HTTPS requests.
-- The `member`, `user-manager`, and `access-manager` roles are reserved and
+- The `member`, `user-manager`, `access-manager`, and `super-admin` roles are reserved and
   cannot be renamed or deleted through the API.
 - Production workflows must use Redis/Valkey-backed cache and rate-limit
   storage for shared limits across multiple application instances.

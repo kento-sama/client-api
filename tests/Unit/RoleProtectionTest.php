@@ -16,7 +16,7 @@ class RoleProtectionTest extends TestCase
         $repository = Mockery::mock(RoleRepository::class);
         $roles = new RoleService($repository);
 
-        foreach (['member', 'user-manager', 'access-manager'] as $index => $name) {
+        foreach (['member', 'user-manager', 'access-manager', 'super-admin'] as $index => $name) {
             $role = new Role;
             $role->setRawAttributes([
                 'id' => $index + 1,
